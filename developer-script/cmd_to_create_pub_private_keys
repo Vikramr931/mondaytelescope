@@ -1,0 +1,4 @@
+mkdir -p ~/.mt-keys
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out ~/.mt-keys/private.pem
+openssl pkey -in ~/.mt-keys/private.pem -pubout -out ~/.mt-keys/public.pem
+chmod 600 ~/.mt-keys/private.pem

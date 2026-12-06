@@ -1,0 +1,31 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: catalog-service
+  datasource:
+    url: jdbc:postgresql://localhost:5433/catalog_db
+    username: mt
+    password: mt_dev_password
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+mt:
+  jwt:
+    public-key-path: ${MT_PUBLIC_KEY:${user.home}/.mt-keys/public.pem}
+    issuer: mt-user-service
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
+  level:
+    root: INFO
+    com.mt.catalog: DEBUG
+    org.springframework.security.web.FilterChainProxy: DEBUG
