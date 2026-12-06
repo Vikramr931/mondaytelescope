@@ -9,6 +9,7 @@ DIR=$(cd "$(dirname "$0")" && pwd)
 "$DIR/test-catalog.sh";   catalog=$?
 "$DIR/test-inventory.sh"; inventory=$?
 "$DIR/test-order.sh";     order=$?
+"$DIR/test-checkout.sh";  checkout=$?
 
 echo
 echo "== Overall =="
@@ -16,6 +17,7 @@ report() { [ "$2" -eq 0 ] && echo "  $1 passed" || echo "  $1 FAILED (exit $2)";
 report "user-service:     " "$user"
 report "catalog-service:  " "$catalog"
 report "inventory-service:" "$inventory"
-report "order-service:    " "$order"
+report "order-service cart:    " "$order"
+report "order-service checkout:" "$checkout"
 
-[ "$user" -eq 0 ] && [ "$catalog" -eq 0 ] && [ "$inventory" -eq 0 ] && [ "$order" -eq 0 ]
+[ "$user" -eq 0 ] && [ "$catalog" -eq 0 ] && [ "$inventory" -eq 0 ] && [ "$order" -eq 0 ] && [ "$checkout" -eq 0 ]

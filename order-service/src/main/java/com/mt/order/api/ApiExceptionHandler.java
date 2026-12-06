@@ -13,14 +13,14 @@ public class ApiExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
-    @ExceptionHandler({SkuNotFoundException.class, CartItemNotFoundException.class})
+    @ExceptionHandler({SkuNotFoundException.class, CartItemNotFoundException.class, OrderNotFoundException.class})
     public ProblemDetail notFound(RuntimeException e) {
         log.warn("[ERROR HANDLER] {} -> HTTP 404", e.getClass().getSimpleName());
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
-    @ExceptionHandler(CartFullException.class)
-    public ProblemDetail conflict(CartFullException e) {
+    @ExceptionHandler({CartFullException.class, EmptyCartException.class, ItemsUnavailableException.class})
+    public ProblemDetail conflict(RuntimeException e) {
         log.warn("[ERROR HANDLER] {} -> HTTP 409", e.getClass().getSimpleName());
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }

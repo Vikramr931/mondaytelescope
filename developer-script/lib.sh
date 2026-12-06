@@ -31,6 +31,8 @@ REQ_METHOD=""
 REQ_URL=""
 REQ_DATA=""
 REQ_AUTH=""
+REQ_HEADER=""
+EXTRA_HEADER=""     # one extra request header, e.g. "Idempotency-Key: abc"; set by check_with_header
 
 # The identity used by call(): TOKEN is the bearer token, TOKEN_LABEL is only for display.
 TOKEN=""
@@ -52,9 +54,10 @@ fail()    { FAIL=$((FAIL+1)); echo "  ${RED}FAIL${RESET} $1"; }
 # Sends "Authorization: Bearer $TOKEN" when TOKEN is not empty.
 call() {
   local method=$1 url=$2 data=${3:-}
-  REQ_METHOD=$method; REQ_URL=$url; REQ_DATA=$data; REQ_AUTH=$TOKEN_LABEL
-  local args=(-s -o "$TMP/body" -w '%{http_code}' -X "$method" "$url")
+  REQ_METHOD=$method; REQ_URL=$url; REQ_DATA=$data; REQ_AUTH=$TOKEN_LABEL; REQ_HEADER=$EXTRA_HEADER
+  local args=(-s -o "$TMP/body" -D "$TMP/headers" -w '%{http_code}' -X "$method" "$url")
   if [ -n "$TOKEN" ]; then args+=(-H "Authorization: Bearer $TOKEN"); fi
+  if [ -n "$EXTRA_HEADER" ]; then args+=(-H "$EXTRA_HEADER"); fi
   if [ -n "$data" ]; then args+=(-H 'Content-Type: application/json' -d "$data"); fi
   STATUS=$(curl "${args[@]}")
   BODY=$(cat "$TMP/body")
@@ -74,6 +77,9 @@ cut_text() {
 show_exchange() {
   [ "$VERBOSE" = "1" ] || return 0
   echo "       ${CYAN}-> $REQ_METHOD $REQ_URL   [as: $REQ_AUTH]${RESET}"
+  if [ -n "$REQ_HEADER" ]; then
+    echo "          header:   $REQ_HEADER"
+  fi
   if [ -n "$REQ_DATA" ]; then
     echo "          payload:  $(cut_text "$REQ_DATA")"
   fi
@@ -96,6 +102,39 @@ check() {
     fail "$desc: expected $expected, got $STATUS"
   fi
   show_exchange
+}
+
+# check_with_header "Name: value" "description" EXPECTED_STATUS METHOD URL [JSON]
+check_with_header() {
+  EXTRA_HEADER=$1
+  shift
+  check "$@"
+  EXTRA_HEADER=""
+}
+
+# check_as_with_header WHO "Name: value" "description" EXPECTED_STATUS METHOD URL [JSON]
+check_as_with_header() {
+  local who=$1 header=$2
+  shift 2
+  set_identity "$who"
+  check_with_header "$header" "$@"
+  set_identity admin
+}
+
+# header_of NAME: prints the value of a response header of the last call
+header_of() {
+  grep -i "^$1:" "$TMP/headers" | head -1 | cut -d: -f2- | tr -d ' \r\n'
+}
+
+# has_header "description" NAME EXPECTED: a response header of the last call must equal EXPECTED
+has_header() {
+  local actual
+  actual=$(header_of "$2")
+  if [ "$actual" = "$3" ]; then
+    pass "$1"
+  else
+    fail "$1: header $2 is '$actual', expected '$3'"
+  fi
 }
 
 # has "description" TEXT: the last response body must contain TEXT
