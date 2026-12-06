@@ -1,4 +1,4 @@
-package com.mt.catalog.config;
+package com.mt.inventory.config;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

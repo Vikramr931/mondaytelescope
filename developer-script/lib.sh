@@ -7,6 +7,7 @@
 #   USER_URL             user-service address     (default http://localhost:8083)
 #   ADMIN_EMAIL / ADMIN_PASSWORD         the seeded admin  (default admin@mt.local / Admin#12345)
 #   CUSTOMER_EMAIL / CUSTOMER_PASSWORD   the test customer (default test.customer@mt.local / Test#Pass12345)
+#   CUSTOMER2_EMAIL / CUSTOMER2_PASSWORD a second test customer (default test.customer2@mt.local / Test#Pass12345)
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -19,6 +20,8 @@ ADMIN_EMAIL=${ADMIN_EMAIL:-admin@mt.local}
 ADMIN_PASSWORD=${ADMIN_PASSWORD:-Admin#12345}
 CUSTOMER_EMAIL=${CUSTOMER_EMAIL:-test.customer@mt.local}
 CUSTOMER_PASSWORD=${CUSTOMER_PASSWORD:-Test#Pass12345}
+CUSTOMER2_EMAIL=${CUSTOMER2_EMAIL:-test.customer2@mt.local}
+CUSTOMER2_PASSWORD=${CUSTOMER2_PASSWORD:-Test#Pass12345}
 
 PASS=0
 FAIL=0
@@ -34,6 +37,7 @@ TOKEN=""
 TOKEN_LABEL="no token"
 ADMIN_TOKEN=""
 CUSTOMER_TOKEN=""
+CUSTOMER2_TOKEN=""
 FORGED_TOKEN=""
 
 GREEN=$'\033[32m'; RED=$'\033[31m'; BOLD=$'\033[1m'; CYAN=$'\033[36m'; RESET=$'\033[0m'
@@ -120,11 +124,12 @@ json_field() {
 
 # ------------------------------------------------------------------ identities
 
-# set_identity admin|customer|nobody|forged|garbage: chooses who the next calls act as
+# set_identity admin|customer|customer2|nobody|forged|garbage: chooses who the next calls act as
 set_identity() {
   case "$1" in
     admin)    TOKEN=$ADMIN_TOKEN;    TOKEN_LABEL="admin token" ;;
     customer) TOKEN=$CUSTOMER_TOKEN; TOKEN_LABEL="customer token" ;;
+    customer2) TOKEN=$CUSTOMER2_TOKEN; TOKEN_LABEL="second customer token" ;;
     forged)   TOKEN=$FORGED_TOKEN;   TOKEN_LABEL="forged token (customer token edited to say ROLE_ADMIN)" ;;
     garbage)  TOKEN="abc.def.ghi";   TOKEN_LABEL="garbage token" ;;
     nobody|*) TOKEN="";              TOKEN_LABEL="no token" ;;
@@ -203,9 +208,17 @@ setup_auth() {
     exit 2
   fi
 
+  curl -s -o /dev/null -X POST "$USER_URL/auth/register" -H 'Content-Type: application/json' \
+    -d "{\"email\":\"$CUSTOMER2_EMAIL\",\"password\":\"$CUSTOMER2_PASSWORD\"}"
+  CUSTOMER2_TOKEN=$(login_token "$CUSTOMER2_EMAIL" "$CUSTOMER2_PASSWORD")
+  if [ -z "$CUSTOMER2_TOKEN" ]; then
+    echo "${RED}Could not log in as the second test customer $CUSTOMER2_EMAIL.${RESET}"
+    exit 2
+  fi
+
   FORGED_TOKEN=$(forge_token "$CUSTOMER_TOKEN")
   set_identity admin
-  echo "  logged in as admin ($ADMIN_EMAIL) and customer ($CUSTOMER_EMAIL); forged token prepared"
+  echo "  logged in as admin ($ADMIN_EMAIL), customer ($CUSTOMER_EMAIL) and customer 2 ($CUSTOMER2_EMAIL); forged token prepared"
 }
 
 # preflight URL: stops the script if the service is not answering
