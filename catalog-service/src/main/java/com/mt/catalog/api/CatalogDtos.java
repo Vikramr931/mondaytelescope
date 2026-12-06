@@ -24,4 +24,9 @@ public final class CatalogDtos {
 
     public record ProductResponse(Long id, String name, String description,
                                   String category, List<SkuResponse> skus) {}
+public record UpdatePriceRequest(
+        @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal price) {}
+
+public record SkuDetailResponse(Long id, Long productId, String productName,
+                                String size, String color, BigDecimal price) {}
 }

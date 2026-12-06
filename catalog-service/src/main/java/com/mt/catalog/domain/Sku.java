@@ -38,4 +38,6 @@ public class Sku {
     public String getSize() { return size; }
     public String getColor() { return color; }
     public BigDecimal getPrice() { return price; }
+    public Product getProduct() { return product; }
+    public void changePrice(BigDecimal newPrice) { this.price = newPrice; }
 }

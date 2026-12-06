@@ -107,6 +107,48 @@ check "duplicate size+color is rejected" 409 POST "$CATALOG/products" \
 check "list after failed creates" 200 GET "$CATALOG/products"
 lacks "failed create left nothing behind (transaction rolled back)" "Dup $RUN_ID"
 
+# ----------------------------------------------------------- SKU lookup and price
+section "SKU batch lookup (public) and price update (admin)"
+
+echo "  -- batch lookup"
+check_as nobody "batch lookup without a token (public)" 200 GET "$CATALOG/skus?ids=$SKU1,$SKU2"
+has   "result contains the product name" "$NAME"
+has   "result contains the size" '"size":"M"'
+has   "result contains the color" '"color":"Black"'
+has   "result contains the current price" '"price":999.00'
+has   "result contains the product id" "\"productId\":$PRODUCT_ID"
+check "lookup with an unknown id in the list" 200 GET "$CATALOG/skus?ids=$SKU1,999999999"
+has   "the existing SKU is returned" "\"id\":$SKU1"
+lacks "the unknown id is simply left out" '"id":999999999'
+check "lookup with only unknown ids" 200 GET "$CATALOG/skus?ids=999999998,999999999"
+has   "the result is an empty list" '[]'
+check "lookup with duplicate ids" 200 GET "$CATALOG/skus?ids=$SKU1,$SKU1,$SKU1"
+check "lookup without the ids parameter" 400 GET "$CATALOG/skus"
+check "lookup with a non-numeric id" 400 GET "$CATALOG/skus?ids=abc"
+check "lookup with 51 ids (limit is 50)" 400 GET "$CATALOG/skus?ids=$(seq -s, 1 51)"
+check_as garbage "lookup with a garbage token" 401 GET "$CATALOG/skus?ids=$SKU1"
+
+echo "  -- price update"
+check "admin changes the price of SKU $SKU1" 200 PUT "$CATALOG/skus/$SKU1/price" '{"price":1299.00}'
+has   "response shows the new price" '"price":1299.00'
+check "lookup shows the new price" 200 GET "$CATALOG/skus?ids=$SKU1,$SKU2"
+has   "SKU $SKU1 now costs 1299.00" '"price":1299.00'
+has   "SKU $SKU2 is unchanged at 999.00" '"price":999.00'
+check "same price again (nothing to change)" 200 PUT "$CATALOG/skus/$SKU1/price" '{"price":1299.0}'
+check "price 0 is rejected" 400 PUT "$CATALOG/skus/$SKU1/price" '{"price":0}'
+check "price with 3 decimals is rejected" 400 PUT "$CATALOG/skus/$SKU1/price" '{"price":10.999}'
+check "negative price is rejected" 400 PUT "$CATALOG/skus/$SKU1/price" '{"price":-5}'
+check "missing price is rejected" 400 PUT "$CATALOG/skus/$SKU1/price" '{}'
+check "price update for an unknown SKU" 404 PUT "$CATALOG/skus/999999999/price" '{"price":500}'
+
+echo "  -- price update security"
+check_as nobody   "price update without a token" 401 PUT "$CATALOG/skus/$SKU1/price" '{"price":1.00}'
+check_as customer "price update as customer" 403 PUT "$CATALOG/skus/$SKU1/price" '{"price":1.00}'
+check_as forged   "price update with a forged admin token" 401 PUT "$CATALOG/skus/$SKU1/price" '{"price":1.00}'
+check_as garbage  "price update with a garbage token" 401 PUT "$CATALOG/skus/$SKU1/price" '{"price":1.00}'
+check "lookup after the rejected updates" 200 GET "$CATALOG/skus?ids=$SKU1"
+has   "price is still 1299.00" '"price":1299.00'
+
 # ----------------------------------------------------------------- delete SKU
 section "Delete SKU (as admin)"
 
